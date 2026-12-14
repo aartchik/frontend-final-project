@@ -32,6 +32,31 @@ test("API: список, фильтрация, полный цикл и ошиб
       { title: "A", author: "A", status: "wrong", note: "" },
     ])
       assert.equal((await send(base, "POST", body)).status, 400);
+    const valid = { title: "A", author: "B", status: "planned", note: "" };
+    for (const [field, value] of [
+      ["title", " "],
+      ["author", " "],
+      ["title", "x".repeat(121)],
+      ["author", "x".repeat(121)],
+      ["status", "wrong"],
+      ["note", "x".repeat(501)],
+      ["note", 123],
+    ] as const) {
+      for (const [url, method] of [[base, "POST"], [base + "/1", "PUT"]]) {
+        const response = await send(url, method, { ...valid, [field]: value });
+        assert.equal(response.status, 400);
+        const error = await response.json();
+        assert.equal(typeof error.message, "string");
+        assert.ok(error.fieldErrors[field]?.[0]);
+      }
+    }
+    const boundary = await send(base + "/1", "PUT", {
+      ...valid,
+      title: "x".repeat(120),
+      author: "y".repeat(120),
+      note: "z".repeat(500),
+    });
+    assert.equal(boundary.status, 200);
     const draft = {
       title: " Тест ",
       author: " Автор ",

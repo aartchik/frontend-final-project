@@ -7,19 +7,22 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "concurrently -k \"tsx watch server/index.ts\" \"vite --host 127.0.0.1\"",
-    "dev:server": "tsx watch server/index.ts",
+    "dev": "concurrently -k \"tsx watch --env-file-if-exists=.env server/index.ts\" \"vite --host 127.0.0.1\"",
+    "dev:server": "tsx watch --env-file-if-exists=.env server/index.ts",
     "dev:client": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "start": "tsx server/index.ts",
+    "start": "tsx --env-file-if-exists=.env server/index.ts",
     "test": "tsx --test tests/api.test.ts",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "express": "^5.1.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.9.0"
+    "react-router-dom": "^7.9.0",
+    "tsx": "^4.20.0",
+    "zod": "^4.1.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
@@ -28,7 +31,6 @@
     "@types/react-dom": "^19.2.0",
     "@playwright/test": "^1.56.0",
     "concurrently": "^9.2.0",
-    "tsx": "^4.20.0",
     "typescript": "~5.9.3",
     "vite": "^7.1.0"
   },

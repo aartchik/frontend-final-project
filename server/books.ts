@@ -1,6 +1,7 @@
+import { z } from "zod";
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { demoBooks, isStatus, validateDraft } from "../shared/book";
+import { demoBooks, isStatus, bookDraftSchema } from "../shared/book";
 import type { Book } from "../shared/book";
 export function booksRouter(initial: Book[] = demoBooks) {
   const router = Router();
@@ -36,16 +37,15 @@ export function booksRouter(initial: Book[] = demoBooks) {
     res.json(book);
   });
   router.post("/", (req, res) => {
-    if (!validateDraft(req.body)) {
-      res
-        .status(400)
-        .json({
-          message:
-            "Укажите название и автора (до 120 символов), статус и заметку (до 500 символов).",
-        });
+    const parsed = bookDraftSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        message: "Проверьте поля книги.",
+        fieldErrors: z.flattenError(parsed.error).fieldErrors,
+      });
       return;
     }
-    const { title, author, status, note } = req.body;
+    const { title, author, status, note } = parsed.data;
     const book: Book = {
       id: randomUUID(),
       title: title.trim(),
@@ -61,15 +61,15 @@ export function booksRouter(initial: Book[] = demoBooks) {
       res.status(404).json({ message: "Книга не найдена." });
       return;
     }
-    if (!validateDraft(req.body)) {
-      res
-        .status(400)
-        .json({
-          message: "Проверьте название, автора, статус и длину заметки.",
-        });
+    const parsed = bookDraftSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        message: "Проверьте поля книги.",
+        fieldErrors: z.flattenError(parsed.error).fieldErrors,
+      });
       return;
     }
-    const { title, author, status, note } = req.body;
+    const { title, author, status, note } = parsed.data;
     const book: Book = {
       id: req.params.id,
       title: title.trim(),

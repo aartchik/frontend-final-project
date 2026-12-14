@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { StrictMode, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -8,10 +8,19 @@ import {
   Link,
   useLocation,
 } from "react-router-dom";
-import { BookList } from "./pages/BookList";
-import { BookDetails } from "./pages/BookDetails";
-import { NewBook, EditBook } from "./pages/BookEditor";
 import "./styles.css";
+const BookList = lazy(() =>
+  import("./pages/BookList").then((m) => ({ default: m.BookList })),
+);
+const BookDetails = lazy(() =>
+  import("./pages/BookDetails").then((m) => ({ default: m.BookDetails })),
+);
+const NewBook = lazy(() =>
+  import("./pages/BookEditor").then((m) => ({ default: m.NewBook })),
+);
+const EditBook = lazy(() =>
+  import("./pages/BookEditor").then((m) => ({ default: m.EditBook })),
+);
 function App() {
   const location = useLocation();
   const message: unknown = location.state?.message;
@@ -22,22 +31,24 @@ function App() {
           {message}
         </p>
       )}
-      <Routes>
-        <Route path="/" element={<Navigate to="/books" replace />} />
-        <Route path="/books" element={<BookList />} />
-        <Route path="/books/new" element={<NewBook />} />
-        <Route path="/books/:id" element={<BookDetails />} />
-        <Route path="/books/:id/edit" element={<EditBook />} />
-        <Route
-          path="*"
-          element={
-            <>
-              <h1>Страница не найдена</h1>
-              <Link to="/books">К списку книг</Link>
-            </>
-          }
-        />
-      </Routes>
+      <Suspense fallback={<p role="status">Загрузка страницы…</p>}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/books" replace />} />
+          <Route path="/books" element={<BookList />} />
+          <Route path="/books/new" element={<NewBook />} />
+          <Route path="/books/:id" element={<BookDetails />} />
+          <Route path="/books/:id/edit" element={<EditBook />} />
+          <Route
+            path="*"
+            element={
+              <>
+                <h1>Страница не найдена</h1>
+                <Link to="/books">К списку книг</Link>
+              </>
+            }
+          />
+        </Routes>
+      </Suspense>
     </main>
   );
 }

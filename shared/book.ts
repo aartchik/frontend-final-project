@@ -1,38 +1,39 @@
+import { z } from "zod";
 export const statuses = {
   planned: "Хочу прочитать",
   reading: "Читаю",
   finished: "Прочитано",
 } as const;
 export type Status = keyof typeof statuses;
-export interface Book {
+export interface Book extends BookDraft {
   id: string;
-  title: string;
-  author: string;
-  status: Status;
-  note: string;
 }
-export type BookDraft = Omit<Book, "id">;
+const requiredText = (label: string) =>
+  z
+    .string({ error: `Укажите ${label}.` })
+    .max(120, "Не более 120 символов.")
+    .refine((value) => value.trim().length > 0, `Укажите ${label}.`);
+export const bookDraftSchema = z.object({
+  title: requiredText("название"),
+  author: requiredText("автора"),
+  status: z.enum(["planned", "reading", "finished"], {
+    error: "Выберите допустимый статус.",
+  }),
+  note: z.string({ error: "Заметка должна быть строкой." })
+    .max(500, "Не более 500 символов."),
+});
+export type BookDraft = z.infer<typeof bookDraftSchema>;
+export type FieldErrors = Partial<Record<keyof BookDraft, string[]>>;
+export interface ApiErrorBody {
+  message: string;
+  fieldErrors?: FieldErrors;
+}
 export interface BookQuery {
   q?: string;
   status?: Status;
 }
 export function isStatus(value: unknown): value is Status {
   return typeof value === "string" && Object.hasOwn(statuses, value);
-}
-export function validateDraft(value: unknown): value is BookDraft {
-  if (!value || typeof value !== "object") return false;
-  const b = value as Record<string, unknown>;
-  return (
-    typeof b.title === "string" &&
-    b.title.trim().length > 0 &&
-    b.title.length <= 120 &&
-    typeof b.author === "string" &&
-    b.author.trim().length > 0 &&
-    b.author.length <= 120 &&
-    isStatus(b.status) &&
-    typeof b.note === "string" &&
-    b.note.length <= 500
-  );
 }
 export const demoBooks: Book[] = [
   {

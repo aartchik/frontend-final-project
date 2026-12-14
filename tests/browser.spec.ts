@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 test("основные сценарии и URL", async ({ page }) => {
   await page.goto("/books");
   await expect(page.getByRole("article")).toHaveCount(4);
-  await page.screenshot({ path: "docs/list.png", fullPage: true });
+  await page.screenshot({ path: "test-results/screenshots/list.png", fullPage: true });
   await page.getByLabel("Поиск", { exact: true }).fill("принц");
   await expect(page.getByRole("article")).toHaveCount(1);
   await expect(page).toHaveURL(/q=/);
@@ -12,12 +12,12 @@ test("основные сценарии и URL", async ({ page }) => {
   await expect(page).toHaveURL(/\/books$/);
   await page.getByLabel("Статус").selectOption("finished");
   await expect(page.getByRole("article")).toHaveCount(2);
-  await page.screenshot({ path: "docs/filter.png" });
+  await page.screenshot({ path: "test-results/screenshots/filter.png" });
   await page.getByRole("link", { name: "Добавить книгу" }).click();
   await page.getByLabel("Название", { exact: true }).fill("Тестовая книга");
   await page.getByLabel("Автор", { exact: true }).fill("Новый автор");
   await page.getByLabel("Заметка").fill("Моя заметка");
-  await page.screenshot({ path: "docs/create.png" });
+  await page.screenshot({ path: "test-results/screenshots/create.png" });
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(page).toHaveURL(/\/books\/[\w-]+$/);
   await expect(
@@ -25,20 +25,20 @@ test("основные сценарии и URL", async ({ page }) => {
   ).toBeVisible();
   await page.reload();
   await expect(page.getByText("Моя заметка", { exact: true })).toBeVisible();
-  await page.screenshot({ path: "docs/details.png" });
+  await page.screenshot({ path: "test-results/screenshots/details.png" });
   await page.getByRole("link", { name: "Редактировать" }).click();
   await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
     "Тестовая книга",
   );
   await page.getByLabel("Название", { exact: true }).fill("Изменённая книга");
   await page.getByLabel("Статус").selectOption("finished");
-  await page.screenshot({ path: "docs/edit.png" });
+  await page.screenshot({ path: "test-results/screenshots/edit.png" });
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Изменённая книга" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Удалить", exact: true }).click();
-  await page.screenshot({ path: "docs/delete.png" });
+  await page.screenshot({ path: "test-results/screenshots/delete.png" });
   await page.getByRole("button", { name: "Отмена" }).click();
   await page.getByRole("button", { name: "Удалить", exact: true }).click();
   await page.getByRole("button", { name: "Да, удалить" }).click();
@@ -46,7 +46,7 @@ test("основные сценарии и URL", async ({ page }) => {
   await expect(page.getByRole("article")).toHaveCount(4);
   await page.getByLabel("Поиск", { exact: true }).fill("нет такой книги");
   await expect(page.getByText(/Книги не найдены/)).toBeVisible();
-  await page.screenshot({ path: "docs/empty.png" });
+  await page.screenshot({ path: "test-results/screenshots/empty.png" });
   await page.goto("/books/missing");
   await expect(page.getByRole("alert")).toContainText("Книга не найдена");
   await page.goto("/missing");
@@ -68,7 +68,7 @@ test("загрузка, ошибка, повтор и конкурирующие
   await expect(page.getByRole("alert")).toContainText(
     "Сервер временно недоступен",
   );
-  await page.screenshot({ path: "docs/error.png" });
+  await page.screenshot({ path: "test-results/screenshots/error.png" });
   fail = false;
   await page.getByRole("button", { name: "Повторить запрос" }).click();
   await expect(page.getByRole("article")).toHaveCount(4);
@@ -108,7 +108,7 @@ test("ошибка сохранения сохраняет черновик; м�
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.screenshot({ path: "docs/mobile.png", fullPage: true });
+  await page.screenshot({ path: "test-results/screenshots/mobile.png", fullPage: true });
   await page.goto("/books/new");
   await page.route("**/api/books", (route) =>
     route.request().method() === "POST"
@@ -125,4 +125,35 @@ test("ошибка сохранения сохраняет черновик; м�
   await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
     "Черновик",
   );
+});
+
+test("схема формы и ошибки полей API", async ({ page }) => {
+  await page.goto("/books/new");
+  let posts = 0;
+  await page.route("**/api/books", (route) => {
+    posts++;
+    return route.fulfill({
+      status: 400,
+      json: {
+        message: "Проверьте поля книги.",
+        fieldErrors: { title: ["Это название недоступно."] },
+      },
+    });
+  });
+  await page.getByLabel("Название", { exact: true }).fill("   ");
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  const title = page.getByLabel("Название", { exact: true });
+  const author = page.getByLabel("Автор", { exact: true });
+  await expect(title).toHaveAttribute("aria-invalid", "true");
+  await expect(title).toHaveAccessibleDescription("Укажите название.");
+  await expect(author).toHaveAccessibleDescription("Укажите автора.");
+  expect(posts).toBe(0);
+  await title.fill("Черновик");
+  await author.fill("Автор");
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(title).toHaveAccessibleDescription("Это название недоступно.");
+  await expect(title).toHaveValue("Черновик");
+  await expect(author).toHaveValue("Автор");
+  await expect(page.getByText("Проверьте поля книги.", { exact: true })).toBeVisible();
+  expect(posts).toBe(1);
 });
